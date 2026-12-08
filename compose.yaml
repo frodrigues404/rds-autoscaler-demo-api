@@ -1,0 +1,74 @@
+services:
+  api:
+    build: .
+    image: orders-api:local
+    env_file:
+      - path: .env # written by make infra (RDS); not needed with make local
+        required: false
+    environment:
+      PORT: "8080"
+      DB_MAX_CONNS: "30"
+      REPORT_CONCURRENCY: "16"
+      REQUEST_TIMEOUT: "45s"
+      LOG_LEVEL: info
+      SEED_ORDERS: ${SEED_ORDERS:-2000000}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    # Liveness does not touch the database: a failover must not restart the
+    # API, only make it retry. The first start seeds the data (a few minutes).
+    healthcheck:
+      test: ["CMD", "/app/api", "-healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10m
+    stop_grace_period: 30s
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      # Local demo: no login, the dashboard opens as the home page.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/orders-api.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./deploy/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686" # UI
+    restart: unless-stopped
+
+  loadgen:
+    image: orders-api:local
+    profiles: ["load"]
+    entrypoint: ["/app/loadgen", "-url", "http://api:8080"]
+
+volumes:
+  prometheus:
+  grafana:

@@ -1,0 +1,28 @@
+# make local: the same stack against a PostgreSQL container instead of RDS,
+# to develop and rehearse without AWS. make local-failover stops and starts
+# it, which looks like a primary going away to the API.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: orders
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-d", "orders"]
+      interval: 2s
+      retries: 30
+
+  api:
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/orders?sslmode=disable&target_session_attrs=read-write
+      SEED_ORDERS: "500000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres:

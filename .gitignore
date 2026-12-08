@@ -1,0 +1,13 @@
+# Written by terraform apply
+.env
+scaler-policy/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+crash.log
+
+# Demo run logs and charts (account id, IPs)
+evidence/

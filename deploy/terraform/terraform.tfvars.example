@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars to change the defaults.
+# region         = "us-east-1"
+# name           = "orders-demo"
+# instance_class = "db.m7g.large"
+# multi_az       = true
+# allowed_cidr   = "203.0.113.10/32"   # default: your current public IP
+
+# Cheapest setup for a failover demo (also: SEED_ORDERS=500000 make stack,
+# make load REPORTS=3 MAX_ORDER=500000):
+# instance_class       = "db.t4g.small"
+# allocated_storage    = 20
+# performance_insights = false
