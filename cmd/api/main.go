@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 
 	"orders-api/internal/api"
 	"orders-api/internal/db"
+	"orders-api/internal/dnswatch"
 	"orders-api/internal/obs"
 )
 
@@ -88,6 +90,17 @@ func run(log *slog.Logger, port string) error {
 	}
 
 	go d.Probe(ctx, duration("DB_PROBE_INTERVAL", 2*time.Second))
+	if os.Getenv("DNS_PROBE") != "off" {
+		if host, err := endpointHost(url); err != nil {
+			log.Warn("DNS probe disabled", "error", err.Error())
+		} else {
+			go dnswatch.New(dnswatch.Config{
+				Host:     host,
+				Interval: duration("DNS_PROBE_INTERVAL", 2*time.Second),
+				Public:   env("DNS_PROBE_PUBLIC", "1.1.1.1:53"),
+			}, log).Run(ctx)
+		}
+	}
 
 	s := api.New(d, log, cfg)
 	// Server spans for every request but the probes; the middleware names
@@ -147,4 +160,16 @@ func integer(key string, def int) int {
 		return n
 	}
 	return def
+}
+
+// endpointHost returns the host of a postgres:// URL (the database endpoint).
+func endpointHost(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("parse DATABASE_URL: %w", err)
+	}
+	if u.Hostname() == "" {
+		return "", errors.New("DATABASE_URL has no host")
+	}
+	return u.Hostname(), nil
 }

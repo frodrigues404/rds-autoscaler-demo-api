@@ -46,9 +46,32 @@ What you see in a run:
 
 | | URL | Shows |
 |---|---|---|
-| Grafana | http://localhost:3000 (no login) | Dashboard **Orders API: resilience during RDS failover**: requests served, errors seen by clients, database errors absorbed by retries, pool resets, database reachability (background probe every 2 s), which server answers, throughput, latency p50/p99, retries by SQLSTATE, attempts by result, pool connections, report load shedding. `make failover` and `make local-failover` add an annotation. |
+| Grafana | http://localhost:3000 (no login) | Dashboard **Orders API: resilience during RDS failover**: requests served, errors seen by clients, database errors absorbed by retries, pool resets, database reachability (background probe every 2 s), which server answers, what the endpoint resolves to through three DNS paths, throughput, latency p50/p99, retries by SQLSTATE, attempts by result, pool connections, report load shedding. `make failover` and `make local-failover` add an annotation. |
 | Jaeger | http://localhost:16686 | One trace per request (OpenTelemetry): the HTTP span, one `db.attempt` span per try with the error that made it retry (`57P01`, `57P03`, `connection_lost`...), and the queries. API log lines of requests that needed a retry carry their `trace_id`. |
 | Prometheus | http://localhost:9090 | The raw metrics, scraped from `/metrics` every 2 s. |
+
+### Where a failover's DNS delay comes from
+
+After a Multi-AZ failover RDS points the endpoint's name to the new primary,
+but clients keep connecting to the old one until their DNS answer changes.
+To tell whether that delay is RDS's or of the caches on the way, the API
+resolves the endpoint every 2 s through three paths and logs every change
+(`endpoint DNS answer changed`) and the `db_dns_answer_info` metric:
+
+| Source | Path |
+|---|---|
+| `system` | the resolver the API itself connects through: the container's, then the host's, the router's and the ISP's |
+| `public` | 1.1.1.1, over TCP |
+| `authoritative` | the name servers of the endpoint's zone, found from the root and asked directly over TCP, recursion off: no cache in between |
+
+If `authoritative` changes at the failover and `system` minutes later, the
+delay is in the caches between the API and AWS. TCP, not UDP: some routers
+and ISPs intercept every UDP query to port 53 and answer it themselves,
+whatever the server it was sent to. For a public endpoint the authoritative
+answer is only a CNAME (`ec2-a-b-c-d.compute-1.amazonaws.com`): the probe
+reads the IP from that name. With `make local` (a container name) only
+`system` runs. `DNS_PROBE=off` turns it off, `DNS_PROBE_INTERVAL` (2s) and
+`DNS_PROBE_PUBLIC` (`1.1.1.1:53`) tune it.
 
 Without `OTEL_EXPORTER_OTLP_ENDPOINT` the API runs without tracing; the
 standard `OTEL_TRACES_SAMPLER` / `OTEL_TRACES_SAMPLER_ARG` variables set the
@@ -160,7 +183,8 @@ Settings (environment, `compose.yaml`): `DB_MAX_CONNS` (30),
 `REPORT_CONCURRENCY` (16), `REQUEST_TIMEOUT` (45s), `DB_STATEMENT_TIMEOUT`
 (5s), `REPORT_TIMEOUT` (20s), `DB_CONNECT_TIMEOUT` (3s), `SEED_ORDERS`
 (2000000), `SEED_CUSTOMERS` (100000), `SEED_PRODUCTS` (1000), `LOG_LEVEL`
-(`info`, `debug` logs every request).
+(`info`, `debug` logs every request), `DNS_PROBE` (`off` to disable),
+`DNS_PROBE_INTERVAL` (2s), `DNS_PROBE_PUBLIC` (`1.1.1.1:53`).
 
 ## Cost
 
@@ -178,6 +202,7 @@ go run ./cmd/loadgen -h         # load generator flags
 ```
 
 Layout: `cmd/api` (server), `cmd/loadgen` (load generator), `internal/db`
-(pool, retries, probe, schema and seed), `internal/api` (handlers),
+(pool, retries, probe, schema and seed), `internal/dnswatch` (the DNS
+probe), `internal/api` (handlers),
 `internal/obs` (metrics and tracing), `deploy/terraform` (RDS),
 `deploy/observability` (Prometheus, Grafana dashboard), `scripts/watch.sh`.

@@ -72,6 +72,21 @@ var (
 		Help: "1 for the address of the database server that answers.",
 	}, []string{"addr"})
 
+	// DNSAnswer is 1 for what each DNS source answers for the database
+	// endpoint (system, public, authoritative): see package dnswatch.
+	DNSAnswer = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "db_dns_answer_info",
+		Help: "1 for the address each DNS source returns for the database endpoint.",
+	}, []string{"source", "answer"})
+	DNSTTL = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "db_dns_ttl_seconds",
+		Help: "TTL of the last DNS answer for the database endpoint, by source (0 for the system resolver).",
+	}, []string{"source"})
+	DNSLookupErrors = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "db_dns_lookup_errors_total",
+		Help: "Failed DNS lookups of the database endpoint, by source.",
+	}, []string{"source"})
+
 	// ReportsInFlight and ReportsShed show the load shedding of the report.
 	ReportsInFlight = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "reports_in_flight",
@@ -85,6 +100,7 @@ var (
 
 func init() {
 	Registry.MustRegister(Requests, Duration, DBAttempts, DBRetries, PoolResets, DBUp, DBServer,
+		DNSAnswer, DNSTTL, DNSLookupErrors,
 		ReportsInFlight, ReportsShed,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 }

@@ -399,6 +399,69 @@
       }
     },
     {
+      "id": 15,
+      "type": "state-timeline",
+      "title": "Endpoint DNS answer by source",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "What the database endpoint resolves to, every 2 s, through three paths: system = the resolver the API uses; public = 1.1.1.1 over TCP; authoritative = the zone's own name servers, asked directly over TCP, no cache. If authoritative changes first and system later, the delay after a failover is in the caches on the way, not in RDS.",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "db_dns_answer_info == 1",
+          "legendFormat": "{{source}}: {{answer}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "resolves here",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
       "id": 7,
       "type": "timeseries",
       "title": "Throughput by route",
@@ -409,7 +472,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 17,
         "w": 12,
         "h": 8
       },
@@ -468,7 +531,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 10,
+        "y": 17,
         "w": 12,
         "h": 8
       },
@@ -527,7 +590,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 25,
         "w": 12,
         "h": 8
       },
@@ -586,7 +649,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 18,
+        "y": 25,
         "w": 12,
         "h": 8
       },
@@ -645,7 +708,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 33,
         "w": 8,
         "h": 8
       },
@@ -704,7 +767,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 26,
+        "y": 33,
         "w": 8,
         "h": 8
       },
@@ -763,7 +826,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 26,
+        "y": 33,
         "w": 8,
         "h": 8
       },
@@ -831,7 +894,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 41,
         "w": 24,
         "h": 7
       },
